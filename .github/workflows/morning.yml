@@ -1,26 +1,55 @@
+
 name: 매일 아침 알림
 
 on:
   schedule:
-    - cron: '14 16 * * *'   # 한국시간 오전 시
-    - cron: '14 8 * * *'   # 한국시간 저녁 7시
+    # 한국 시간 오전 1시 7분
+    - cron: '7 1 * * *'
+      timezone: 'Asia/Seoul'
+
+    # 한국 시간 오후 5시 7분
+    - cron: '7 17 * * *'
+      timezone: 'Asia/Seoul'
+
   workflow_dispatch:
     inputs:
       mode:
         description: 'morning or preview'
         required: true
+        type: choice
+        options:
+          - morning
+          - preview
 
 jobs:
   send-discord:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: 저장소 가져오기
+        uses: actions/checkout@v4
+
+      - name: Python 설정
+        uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install requests
+
+      - name: 실행 시각 기록
+        run: |
+          echo "===== 실행 시각 ====="
+          echo "UTC:"
+          date -u
+          echo "KST:"
+          TZ=Asia/Seoul date
+          echo "GitHub run ID: $GITHUB_RUN_ID"
+          echo "Event: $GITHUB_EVENT_NAME"
+          echo "Scheduled time: ${{ github.event.schedule }}"
+
+      - name: 라이브러리 설치
+        run: pip install requests
+
       - name: 아침 알림
-        if: github.event.schedule == '14 16 * * *' || github.event.inputs.mode == 'morning'
+        if: github.event.schedule == '7 1 * * *' || github.event.inputs.mode == 'morning'
         run: python send-discord.py morning
         env:
           NEIS_API_KEY: ${{ secrets.NEIS_API_KEY }}
@@ -31,8 +60,9 @@ jobs:
           DISCORD_WEBHOOK_1_4: ${{ secrets.DISCORD_WEBHOOK_1_4 }}
           DISCORD_WEBHOOK_1_5: ${{ secrets.DISCORD_WEBHOOK_1_5 }}
           DISCORD_WEBHOOK_1_6: ${{ secrets.DISCORD_WEBHOOK_1_6 }}
-      - name: 관리자 미리보기
-        if: github.event.schedule == '14 8 * * *' || github.event.inputs.mode == 'preview'
+
+      - name: 저녁 미리보기
+        if: github.event.schedule == '7 17 * * *' || github.event.inputs.mode == 'preview'
         run: python send-discord.py preview
         env:
           NEIS_API_KEY: ${{ secrets.NEIS_API_KEY }}
